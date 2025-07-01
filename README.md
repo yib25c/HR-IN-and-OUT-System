@@ -21,6 +21,8 @@
 | RESTful API        | 提供前後端通訊介面。                                          |
 
 
+---
+
 ## 主要功能
 
 ### 員工功能
@@ -34,6 +36,7 @@
 - 匯出部門出勤紀錄為 **CSV / PDF**。
 - 管理下屬員工出勤紀錄，輔助人資決策。
 
+---
 
 ## 系統效能與壓力測試
 
@@ -41,21 +44,43 @@
 - Kafka 消費流暢無延遲堆積，VM 單節點可穩定支撐高流量測試。
 - 系統所有元件皆可視覺化監控（包含 Kafka TPS、CPU 使用率等）。
 
-
+---
 
 ## 安裝與啟動
 
 ### 前置需求
 
-- 安裝 [Docker](https://www.docker.com/)
-- 安裝 `docker-compose`（或使用 `docker compose` CLI）
+請先安裝以下工具以啟動本系統：
 
-### 啟動方式
+* [Docker](https://www.docker.com/)（建議版本 20.10+）
+* `docker-compose`（或使用新版 Docker CLI 的 `docker compose`）
 
-```bash
-# 於專案根目錄下執行
-docker-compose up --build
-````
+### 系統架構簡介
+
+| 模組         | 技術架構                  |
+| ---------- | --------------------- |
+| 前端         | Vue.js                |
+| 後端         | Go (Golang)           |
+| Kafka 訊息佇列 | Bitnami Kafka |
+| 監控系統       | Prometheus + Grafana  |
+| 部署工具       | Docker + Compose      |
+
+
+### Kafka 使用 Bitnami 套件說明
+
+本專案使用 [Bitnami Kafka Docker Image](https://hub.docker.com/r/bitnami/kafka) 來簡化 Kafka 環境建置，整合 Zookeeper 並提供簡潔的環境變數設定方式，支援快速本地部署與跨平台使用。
+
+優點包含：
+
+* 不需額外安裝 JDK
+* 易於設定與擴展
+* 可搭配 Prometheus exporter 作為監控來源
+
+### 各模組部署與使用說明
+
+請參考子資料夾內的 `README.md`進行套件安裝和布署。
+
+---
 
 ## 備註
 
