@@ -61,6 +61,7 @@
 | ---------- | --------------------- |
 | 前端         | Vue.js                |
 | 後端         | Go (Golang)           |
+| 資料庫         | PostgreSQL           |
 | Kafka 訊息佇列 | Bitnami Kafka |
 | 監控系統       | Prometheus + Grafana  |
 | 部署工具       | Docker + Compose      |
@@ -79,6 +80,36 @@
 ### 各模組部署與使用說明
 
 請參考子資料夾內的 `README.md`進行套件安裝和布署。
+
+---
+
+當然可以！這一段是用來補充你們的**期末報告簡報**，我會幫你整理得更正式清楚，也讓重點一目了然：
+
+---
+
+## 期末報告簡報連結
+
+📎 **[點我查看簡報內容](https://www.canva.com/design/DAGoE4EaiCs/XC4rmVM4SDvGCrpyzjXnGA/edit?utm_content=DAGoE4EaiCs&utm_campaign=designshare&utm_medium=link2&utm_source=sharebutton)**
+
+### 簡報重點內容：
+
+* **系統整體架構圖**：前後端、Kafka、資料流與部署示意。
+* **資料庫設計**：使用關聯式資料庫，設計包含打卡紀錄、員工資料、權限關係等表格。
+* **監控與告警服務**：
+
+  * Kafka、後端效能監控（使用 Prometheus + Grafana）
+  * 系統資源使用率（如 CPU、Memory、網路 I/O）
+* **12-Factor App 實踐**：
+
+  * 環境變數管理
+  * 可移植性與開發/部署分離等原則落實
+* **Unit Test 單元測試設計**：
+
+  * 後端 API 的 input/output 驗證
+* **負載測試結果**：
+
+  * 使用模擬腳本進行打卡壓力測試
+  * 達到穩定處理 **5,293 RPS**，Kafka 無積壓
 
 ---
 
