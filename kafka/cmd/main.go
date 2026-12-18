@@ -1,14 +1,21 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/4040www/NativeCloud_HR/kafka/config"
 	"github.com/4040www/NativeCloud_HR/kafka/internal/api"
 	"github.com/4040www/NativeCloud_HR/kafka/internal/db"
 	messagequeue "github.com/4040www/NativeCloud_HR/kafka/internal/messageQueue"
+	"github.com/4040www/NativeCloud_HR/kafka/internal/metrics"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -45,14 +52,35 @@ func main() {
 		AllowCredentials: true,
 		MaxAge:           12 * time.Hour,
 	}))
+	router.Use(metrics.GinMiddleware())
+
+	router.GET("/metrics", metrics.Handler())
+	router.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 
 	api.SetupRoutes(router)
 
 	serverAddr := fmt.Sprintf(":%d", cfg.Server.Port)
-	log.Printf("伺服器啟動於 %s", serverAddr)
+	srv := &http.Server{Addr: serverAddr, Handler: router}
 
-	// 改用 Gin 提供的啟動方式
-	if err := router.Run(serverAddr); err != nil {
-		log.Fatalf("伺服器啟動失敗: %v", err)
+	go func() {
+		log.Printf("伺服器啟動於 %s", serverAddr)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("伺服器啟動失敗: %v", err)
+		}
+	}()
+
+	// 優雅關機：先停止接新請求，再把 producer buffer 內的訊息送完，最後停止 consumer 並提交 offset
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	log.Println("收到關機訊號，開始優雅關機")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Printf("HTTP server shutdown: %v", err)
 	}
+	messagequeue.CloseProducer()
+	messagequeue.StopConsumer()
+	log.Println("已關機")
 }

@@ -19,14 +19,14 @@ func SetupRoutes(r *gin.Engine) {
 		})
 	})
 
+	// 公開：登入 / 登出
 	routes.RegisterAuthRoutes(apiGroup.Group("/auth"))
+	// 公開：打卡由門禁設備呼叫，設備沒有使用者 JWT
 	routes.RegisterClockRoutes(apiGroup.Group("/clock"))
 
-	routes.RegisterNotifyRoutes(apiGroup.Group("/notify"))
-	routes.RegisterReportRoutes(apiGroup.Group("/report"))
-
+	// 需要登入：報表與通知
 	protected := apiGroup.Group("/")
 	protected.Use(JWTMiddleware())
-	// routes.RegisterNotifyRoutes(protected.Group("/notify"))
-	// routes.RegisterReportRoutes(protected.Group("/report"))
+	routes.RegisterNotifyRoutes(protected.Group("/notify"))
+	routes.RegisterReportRoutes(protected.Group("/report"))
 }

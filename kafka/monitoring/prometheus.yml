@@ -2,6 +2,20 @@ global:
   scrape_interval: 15s
 
 scrape_configs:
+  # Kafka broker：topic offset、consumer group lag
   - job_name: 'kafka_exporter'
     static_configs:
       - targets: ['kafka-exporter:9308']
+
+  # Kafka Go 服務：HTTP QPS / 延遲、producer 成功與失敗、consumer 批次大小與寫入量
+  - job_name: 'kafka_service'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['app:8080']
+
+  # 後端 API（Gin）：HTTP QPS / 延遲、轉送到 Kafka 服務的結果
+  # 後端在另一個 docker-compose 專案，請把下面的位址換成後端實際可連到的 host:port
+  - job_name: 'backend_api'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['backend-host:8080']

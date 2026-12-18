@@ -47,6 +47,16 @@ CREATE TABLE IF NOT EXISTS Access_log (
     Access_result VARCHAR(50),
     FOREIGN KEY (Employee_id) REFERENCES Employee(Employee_id)
 );
+
+-- 索引：對應後端實際的查詢條件
+-- 個人 / 團隊出勤報表：WHERE employee_id = ? AND access_time BETWEEN ? AND ? ORDER BY access_time
+CREATE INDEX IF NOT EXISTS idx_access_log_employee_time ON Access_log (Employee_id, Access_time);
+-- 依時間區間掃描（日報、匯出）
+CREATE INDEX IF NOT EXISTS idx_access_log_time ON Access_log (Access_time);
+-- 登入：WHERE email = ?
+CREATE INDEX IF NOT EXISTS idx_employee_email ON Employee (Email);
+-- 部門成員：WHERE organization_id = ? / LIKE 'prefix%'（varchar_pattern_ops 讓前綴 LIKE 也能用索引）
+CREATE INDEX IF NOT EXISTS idx_employee_org ON Employee (Organization_id varchar_pattern_ops);
 """
 
 def create_tables():

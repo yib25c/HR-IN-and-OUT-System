@@ -7,7 +7,9 @@ import (
 
 	"github.com/4040www/NativeCloud_HR/config"
 	"github.com/4040www/NativeCloud_HR/internal/api"
+	handlers "github.com/4040www/NativeCloud_HR/internal/api/handler"
 	"github.com/4040www/NativeCloud_HR/internal/db"
+	"github.com/4040www/NativeCloud_HR/internal/metrics"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -23,6 +25,9 @@ func main() {
 	// 連接資料庫
 	db.InitPostgres()
 
+	// 打卡 handler 需要 Kafka 服務的 URL
+	handlers.Init(cfg)
+
 	// 設置 API 路由
 	router := gin.Default()
 
@@ -34,6 +39,9 @@ func main() {
 		AllowCredentials: false,
 		MaxAge:           12 * time.Hour,
 	}))
+
+	router.Use(metrics.GinMiddleware())
+	router.GET("/metrics", metrics.Handler())
 
 	api.SetupRoutes(router)
 
