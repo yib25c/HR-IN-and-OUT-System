@@ -8,7 +8,7 @@
 
 | Service         | Image                                 | 作用說明                                                                 |
 |----------------|----------------------------------------|--------------------------------------------------------------------------|
-| `kafka`         | `bitnami/kafka:3.5`                   | Kafka Broker，提供訊息佇列服務。                                         |
+| `kafka`         | `apache/kafka:3.9.1`                  | Kafka Broker，提供訊息佇列服務。                                         |
 | `app`           | 自行構建 Dockerfile                    | 你的應用程式，會發送或接收 Kafka 訊息。                                   |
 | `kafka-exporter`| `danielqsj/kafka-exporter:latest`     | 將 Kafka Lag 指標轉換為 Prometheus 能理解的格式。                        |
 | `prometheus`    | `prom/prometheus`                     | 監控系統，定期拉取 exporter 的 metrics。                                 |
@@ -18,11 +18,11 @@
 
 ## 🧵 Kafka 預設設定與運作方式
 
-使用的是 Bitnami Kafka 3.5 單節點架構，主要設定如下：
+使用的是 Apache Kafka 3.9 單節點架構，主要設定如下：
 
 | 參數                        | 預設值說明                              |
 |-----------------------------|------------------------------------------|
-| Partition 預設數量          | **1**（預設主題建立時）                  |
+| Partition 預設數量          | **6**（預設主題建立時）                  |
 | Replication Factor          | **1**（因為是單節點，無副本）             |
 | Listener 設定               | `INTERNAL://kafka:9092` 使用 PLAINTEXT 傳輸 |
 | Broker ID                   | `1`                                     |
@@ -32,17 +32,16 @@
 📌 訊息流程：
 
 1. `app` 發送訊息至 Kafka topic。
-2. Kafka 存儲訊息（預設單 partition）。
+2. Kafka 存儲訊息（預設 6 個 partition）。
 3. 消費者接收訊息，若沒有及時消費，則會在 Kafka Exporter 中觀察到 lag。
 
 ---
 
 ## 📊 Grafana 操作指南
 
-1. 啟動服務後，瀏覽器前往：[http://service_ip:3000](http://service_ip:3000)
-2. 預設帳密：
-   - **帳號**：`admin`
-   - **密碼**：`admin`
+1. 啟動服務後，先建立 SSH tunnel（`ssh -L 3000:localhost:3000 <VM>`），瀏覽器再前往 <http://localhost:3000>
+2. 帳號為 `admin`，密碼為 `kafka/.env` 的 `GRAFANA_ADMIN_PASSWORD`。
+   - 這個變數只在第一次建立 Grafana 資料時生效。舊的安裝請執行 `docker compose exec grafana grafana cli admin reset-admin-password <新密碼>`
 3. 登入後，點選左側側邊欄 → "Data Sources" → 選擇或新增 Prometheus（URL: `http://prometheus:9090`）
 4. 匯入 Kafka Lag Dashboard：
    - 點選 "+" → "Import"
@@ -56,37 +55,38 @@
 
 ```bash
 docker exec -it kafka bash
+cd /opt/kafka/bin
 ```
 
 ### 建立 Topic：
 
 ```bash
-kafka-topics.sh --create --topic my-topic --bootstrap-server kafka:9092 --partitions 3 --replication-factor 1
+./kafka-topics.sh --create --topic my-topic --bootstrap-server kafka:9092 --partitions 3 --replication-factor 1
 ```
 
 ### 檢視 Topic：
 
 ```bash
-kafka-topics.sh --list --bootstrap-server kafka:9092
+./kafka-topics.sh --list --bootstrap-server kafka:9092
 ```
 
 ### 發送訊息：
 
 ```bash
-kafka-console-producer.sh --broker-list kafka:9092 --topic my-topic
+./kafka-console-producer.sh --bootstrap-server kafka:9092 --topic my-topic
 ```
 
 ### 接收訊息：
 
 ```bash
-kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic my-topic --from-beginning
+./kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic my-topic --from-beginning
 ```
 
 ---
 
 ## 🔍 查看 Metrics（Kafka Exporter）
 
-Kafka Exporter 預設監聽在 [http://service_ip:9308/metrics](http://service_ip:9308/metrics)，包含以下重要指標：
+Kafka Exporter 監聽在 `kafka-exporter:9308/metrics`（只在 docker network 內），包含以下重要指標：
 
 | 指標名稱                                   | 說明                         |
 | -------------------------------------- | -------------------------- |
@@ -97,6 +97,32 @@ Kafka Exporter 預設監聽在 [http://service_ip:9308/metrics](http://service_i
 ---
 
 ## 🔁 啟動與重建服務
+
+### 第一次啟動前：設定金鑰
+
+```bash
+cp .env.example .env                 # GRAFANA_ADMIN_PASSWORD
+cp config/.env.example config/.env   # 資料庫連線與 DEVICE_API_KEYS
+```
+
+`DEVICE_API_KEYS` 沒有設定時服務會拒絕啟動。打卡設備要在 `X-Device-Key` header 帶上自己的金鑰。
+
+### 從 bitnami 版本升級
+
+新的 broker 使用新的 volume（`kafka_logs`），**不會讀到舊 volume 裡的訊息**。升級前請：
+
+1. 先停止打卡設備送出請求（或讓設備暫存）。
+2. 在 Grafana 或 kafka-exporter 確認 `kafka_consumergroup_lag` 為 0，代表舊訊息都已寫入資料庫。
+3. 再切換到新版。舊的 `kafka_data` volume 會保留，確認無誤後再自行刪除。
+
+### 無法寫入的打卡：DLQ
+
+格式錯誤或員工不存在的紀錄會移到 `checkin-topic.dlq`，保留原始內容，原因在 `reason` header：
+
+```bash
+docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 \
+  --topic checkin-topic.dlq --from-beginning --property print.headers=true
+```
 
 ### 啟動：
 

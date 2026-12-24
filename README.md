@@ -62,20 +62,14 @@
 | 前端         | Vue.js                |
 | 後端         | Go (Golang)           |
 | 資料庫         | PostgreSQL           |
-| Kafka 訊息佇列 | Bitnami Kafka |
+| Kafka 訊息佇列 | Apache Kafka 3.9 |
 | 監控系統       | Prometheus + Grafana  |
 | 部署工具       | Docker + Compose      |
 
 
-### Kafka 使用 Bitnami 套件說明
+### Kafka 映像檔說明
 
-本專案使用 [Bitnami Kafka Docker Image](https://hub.docker.com/r/bitnami/kafka) 來簡化 Kafka 環境建置，整合 Zookeeper 並提供簡潔的環境變數設定方式，支援快速本地部署與跨平台使用。
-
-優點包含：
-
-* 不需額外安裝 JDK
-* 易於設定與擴展
-* 可搭配 Prometheus exporter 作為監控來源
+使用 [Apache Kafka 官方映像檔](https://hub.docker.com/r/apache/kafka)，以 KRaft 模式執行，不需要 Zookeeper。原本的 `bitnami/kafka` 已從 Docker Hub 下架。
 
 ### 各模組部署與使用說明
 

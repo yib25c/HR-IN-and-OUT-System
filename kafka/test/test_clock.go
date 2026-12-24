@@ -45,7 +45,7 @@ func readEmployeeIDs(filename string) ([]string, error) {
 func simulateGate(gateName string, employeeIDs []string, total int, wg *sync.WaitGroup) {
 	defer wg.Done()
 
-	url := "http://34.80.60.228:8080/api/clock/"
+	url := os.Getenv("CLOCK_URL")
 	r := rand.New(rand.NewSource(time.Now().UnixNano()))
 
 	for i := 0; i < total; i++ {
@@ -67,13 +67,23 @@ func simulateGate(gateName string, employeeIDs []string, total int, wg *sync.Wai
 			continue
 		}
 
-		resp, err := http.Post(url, "application/json", bytes.NewBuffer(payload))
+		req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(payload))
+		if err != nil {
+			fmt.Printf("[%s] Bad URL: %v\n", gateName, err)
+			return
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Device-Key", os.Getenv("DEVICE_KEY"))
+		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			fmt.Printf("[%s] Request failed: %v\n", gateName, err)
 			continue
 		}
 		io.Copy(io.Discard, resp.Body)
 		resp.Body.Close()
+		if resp.StatusCode != http.StatusAccepted {
+			fmt.Printf("[%s] HTTP %d\n", gateName, resp.StatusCode)
+		}
 
 		if i%100 == 0 {
 			fmt.Printf("✅ [%s] Sent %d requests\n", gateName, i)
@@ -83,7 +93,12 @@ func simulateGate(gateName string, employeeIDs []string, total int, wg *sync.Wai
 	}
 }
 
+// 用法：CLOCK_URL=http://localhost:8080/api/clock/ DEVICE_KEY=... go run test_clock.go
 func main() {
+	if os.Getenv("CLOCK_URL") == "" || os.Getenv("DEVICE_KEY") == "" {
+		fmt.Println("請設定 CLOCK_URL 與 DEVICE_KEY")
+		os.Exit(1)
+	}
 	employeeIDs, err := readEmployeeIDs("employee_id.json")
 	if err != nil {
 		fmt.Printf("Failed to read IDs: %v\n", err)

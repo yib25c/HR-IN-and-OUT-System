@@ -1,16 +1,18 @@
+# 密碼、金鑰一律放在 .env（見 .env.example），不要寫在這裡。
 server:
   port: 8080
+  # 前端網域；正式環境請改成實際網域，或用環境變數 CORS_ALLOWED_ORIGINS
+  corsOrigins:
+    - "*"
 
 database:
   host: "localhost"
   port: 5432
   user: "admin"
-  password: "password"
   name: "employee_db"
-  
-messageQueue:
-  type: "kafka"
-  brokers:
-    - "kafka:9092"
-  url: "http://35.229.242.253:8080/api/clock/"
+  # prefer：伺服器支援就用 TLS。正式環境請用 DB_SSLMODE=require 或 verify-full
+  sslmode: "prefer"
 
+messageQueue:
+  # Kafka 服務的打卡接口，可用環境變數 CLOCK_SERVICE_URL 覆蓋
+  url: "http://35.229.242.253:8080/api/clock/"

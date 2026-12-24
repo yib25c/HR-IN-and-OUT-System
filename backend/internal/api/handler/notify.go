@@ -8,39 +8,48 @@ import (
 )
 
 func OvertimeOrLateCheck(c *gin.Context) {
-	problems, err := service.FindProblematicEmployees()
+	if !requireManager(c) {
+		return
+	}
+	problems, err := service.FindProblematicEmployees(currentUser(c))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "查詢異常員工失敗"})
+		internalError(c, err)
 		return
 	}
 	if problems == nil {
 		c.JSON(http.StatusOK, gin.H{"message": "本月無異常員工"})
 		return
 	}
-	// 這裡可以根據需要進行進一步的處理，例如發送通知或記錄
 	c.JSON(http.StatusOK, problems)
 }
 
 func NotifyManagerTooManyLate(c *gin.Context) {
-	var req struct {
-		EmployeeID string `json:"employee_id"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
-		return
-	}
-	message := service.NotifyManagerLate(req.EmployeeID)
-	c.JSON(http.StatusOK, gin.H{"message": message})
+	notify(c, service.NotifyManagerLate)
 }
 
 func NotifyHRExceedOvertime(c *gin.Context) {
+	notify(c, service.NotifyHROvertime)
+}
+
+func notify(c *gin.Context, check func(employeeID string) (string, error)) {
 	var req struct {
-		EmployeeID string `json:"employee_id"`
+		EmployeeID string `json:"employee_id" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
-	message := service.NotifyHROvertime(req.EmployeeID)
+	if !requireManager(c) {
+		return
+	}
+	emp, ok := requireEmployee(c, req.EmployeeID)
+	if !ok {
+		return
+	}
+	message, err := check(emp.EmployeeID)
+	if err != nil {
+		internalError(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"message": message})
 }

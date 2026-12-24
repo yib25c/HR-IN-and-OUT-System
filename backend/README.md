@@ -123,17 +123,19 @@ cd NativeCloud_HR
 你可以參考 `config/.env.example` 來設定：
 
 ```bash
-# config/.env
-DB_HOST = 35.221.151.72
-DB_USER =（補）
-DB_PASSWORD =（補）
-DB_NAME =（補）
-DB_PORT = 5432
-
-JWT_SECRET=（補）
+cp config/.env.example config/.env
+openssl rand -hex 32   # 產生 JWT_SECRET
 ```
 
-⚠️ 請確保資料庫連線資訊為**最新版本**，如有更新請依最新提供的設定檔為主。
+| 變數 | 說明 |
+| --- | --- |
+| `DB_HOST`、`DB_PORT`、`DB_USER`、`DB_PASSWORD`、`DB_NAME` | 資料庫連線 |
+| `DB_SSLMODE` | `prefer`（預設）；正式環境請用 `require` 或 `verify-full` |
+| `JWT_SECRET` | 必填。曾經寫在 repo 裡的舊值會被拒絕 |
+| `CLOCK_SERVICE_URL` | Kafka 服務的打卡接口，覆蓋 `config.yaml` 的 `messageQueue.url` |
+| `CORS_ALLOWED_ORIGINS` | 前端網域，逗號分隔；預設允許全部，正式環境請設定 |
+| `TRUSTED_PROXIES` | 前面有反向代理時填它的 IP，登入限流才會看到真正的來源 IP |
+| `APP_TIMEZONE` | 預設 `Asia/Taipei` |
 
 ### 2.5. 下載依賴並啟動 Docker 容器
 
@@ -160,13 +162,37 @@ docker-compose up --build
 * 提醒通知
 * 報表生成等
 
-### 2.7. 資料庫遷移
+### 2.7. 資料庫
+
+全新的資料庫：執行 `python data/create_table.py`（內容即 `schema.sql`）。
+
+既有的資料庫升級，請依序執行：
+
+1. 備份資料庫。
+2. 部署新版 Kafka 服務（見 `kafka/README.md`）與新版後端。
+3. 套用 `migrations/001_hardening.sql`（方向統一大寫、email 不可重複）。
+4. 把明文密碼轉成雜湊。第一行只顯示筆數，第二行才會寫入：
 
 ```bash
-docker-compose exec app ./scripts/migrate.sh
+docker compose run --rm app ./hash-passwords
+docker compose run --rm app ./hash-passwords -apply
 ```
 
-執行後會自動更新資料表結構至最新版本。
+沒有執行第 4 步，員工登入時也會各自自動轉換，但沒登入過的人仍是明文。轉換後無法回到舊版後端。
+
+### 2.7.1. 測試
+
+```bash
+go test ./...
+```
+
+整合測試需要一個**可以清空**的 Postgres，設定以下變數才會執行：
+
+```bash
+docker run -d --rm --name hr-test-pg -e POSTGRES_PASSWORD=test -p 127.0.0.1:55999:5432 postgres:16
+TEST_DB_PORT=55999 TEST_DB_USER=postgres TEST_DB_PASSWORD=test TEST_DB_NAME=postgres go test ./...
+docker stop hr-test-pg
+```
 
 ### 2.8. 停止容器
 

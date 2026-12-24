@@ -11,6 +11,8 @@ func RegisterReportRoutes(router *gin.RouterGroup) {
 		router.GET("/myRecords/:userID", handler.GetMyTodayRecords)                                       // API #2
 		router.GET("/historyRecords/:userID", handler.GetMyHistoryRecords)                                // API #3
 		router.GET("/historyRecords/:userID/:startDate/:endDate", handler.GetMyPeriodRecords)             // API #4
+		router.GET("/historyExportCSV/:userID/:startDate/:endDate", handler.ExportMyRecordsCSV)           // 匯出個人紀錄 CSV
+		router.GET("/historyExportPDF/:userID/:startDate/:endDate", handler.ExportMyRecordsPDF)           // 匯出個人紀錄 PDF
 		router.GET("/thisMonth/:department/:userID", handler.GetThisMonthTeam)                            // API #5 //變成可以填月和週
 		router.GET("/thisWeek/:department/:userID", handler.GetThisWeekTeam)                              // API #6
 		router.GET("/PeriodTime/:department/:startDate/:endDate/:userID", handler.GetCustomPeriodTeam)    // API #7

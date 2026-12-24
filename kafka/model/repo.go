@@ -18,11 +18,6 @@ func InsertCheckInBatch(records []CheckInRequest) error {
 		CreateInBatches(records, len(records)).Error
 }
 
-// InsertCheckIn 寫入單筆紀錄，批次失敗時用來找出是哪一筆資料有問題。
-func InsertCheckIn(record *CheckInRequest) error {
-	return db.GetDB().Clauses(clause.OnConflict{DoNothing: true}).Create(record).Error
-}
-
 // IsDataError 判斷錯誤是不是資料本身的問題（格式錯誤、違反外鍵等），
 // 這類錯誤重試也不會成功；其餘錯誤（連線中斷、逾時）視為暫時性錯誤，應重試。
 func IsDataError(err error) bool {

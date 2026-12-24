@@ -69,7 +69,7 @@
               Search
             </v-btn>
           </v-row>
-          <DataTable :show-headers="headers" :items="records" />
+          <DataTable :headers="headers" :items="records" />
         </v-card>
         <div class="export">
           <ExportButton @click="exportAsCSV"> Export as CSV </ExportButton>
@@ -82,6 +82,7 @@
 
 <script setup>
 import api from "@/api";
+import { formatDateToYMD } from "@/periods";
 import { computed, onMounted, ref } from "vue";
 import DataTable from "../components/DataTable.vue";
 import ExportButton from "../components/ExportButton.vue";
@@ -92,7 +93,6 @@ const todayRecord = ref([]);
 const records = ref([]);
 
 const userID = localStorage.getItem("userID");
-let deparement = "";
 
 const Startdate = ref(new Date());
 const Enddate = ref(new Date());
@@ -110,12 +110,10 @@ const headers = [
   { text: "Status", value: "status" },
 ];
 
-console.log("fetchHistoryRecords id:", userID);
-
 async function fetchTodayRecords() {
   try {
     const response = await api.get(`/report/myRecords/${userID}`);
-    if (response && response.data) {
+    if (response.data?.date) {
       todayRecord.value = [
         {
           date: response.data.date,
@@ -191,15 +189,10 @@ function downloadFile(url, filename) {
     });
 }
 
-async function fecthDepartment() {
-  const deparementID = await api.get(`/report/myDepartments/${userID}`);
-  deparement = deparementID.data;
-}
-
 function exportAsCSV() {
   if (!formattedStartDate.value || !formattedEndDate.value) return;
 
-  const url = `/report/summaryExportCSV/${deparement}/${formattedStartDate.value}/${formattedEndDate.value}/${userID}`;
+  const url = `/report/historyExportCSV/${userID}/${formattedStartDate.value}/${formattedEndDate.value}`;
   downloadFile(
     url,
     `Summary_${formattedStartDate.value}_${formattedEndDate.value}.csv`
@@ -209,29 +202,16 @@ function exportAsCSV() {
 function exportAsPDF() {
   if (!formattedStartDate.value || !formattedEndDate.value) return;
 
-  const url = `/report/summaryExportPDF/${deparement}/${formattedStartDate.value}/${formattedEndDate.value}/${userID}`;
+  const url = `/report/historyExportPDF/${userID}/${formattedStartDate.value}/${formattedEndDate.value}`;
   downloadFile(
     url,
     `Summary_${formattedStartDate.value}_${formattedEndDate.value}.pdf`
   );
 }
 
-function formatDateToYMD(date) {
-  if (!(date instanceof Date)) return "";
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0"); 
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 onMounted(() => {
-  const userID = localStorage.getItem("userID");
-  console.log("抓到的 userID:", userID);
-  const jwt = localStorage.getItem("jwt");
-  console.log("抓到的 token:", jwt);
   fetchTodayRecords();
   fetchHistoryRecords();
-  fecthDepartment();
 });
 </script>
 

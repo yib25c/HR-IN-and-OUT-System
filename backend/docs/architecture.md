@@ -182,7 +182,7 @@ DB_PORT=5432
 
 
 # JWT
-JWT_SECRET=sdgrlgrwi875e54reg54rwr45gwrg
+JWT_SECRET=<openssl rand -hex 32>
 ```
 
 ### 4.2 `config.yaml` 檔案
@@ -199,7 +199,6 @@ database:
   host: "localhost"
   port: 5432
   user: "admin"
-  password: "password"
   name: "employee_db"
   
 messageQueue:

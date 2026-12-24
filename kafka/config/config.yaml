@@ -1,3 +1,4 @@
+# 密碼、金鑰一律放在 .env（見 .env.example），不要寫在這裡。
 server:
   port: 8080
 
@@ -5,12 +6,11 @@ database:
   host: "localhost"
   port: 5432
   user: "admin"
-  password: "password"
   name: "employee_db"
+  # prefer：伺服器支援就用 TLS。正式環境請用 DB_SSLMODE=require 或 verify-full
+  sslmode: "prefer"
 
 messageQueue:
-  type: "kafka"
+  # 可用環境變數 KAFKA_BROKERS 覆蓋（逗號分隔）
   brokers:
-    - "localhost:9092"
-  topic: "clock-records"
-  group_id: "checkin-consumer-group"
+    - "kafka:9092"

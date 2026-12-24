@@ -91,58 +91,48 @@ Authorization: Bearer <your.jwt.token>
 
 ## Clock API 說明文件 `/clock`
 
-用於員工打卡（進出紀錄）。該 API 會從 JWT Token 自動提取使用者身份，產生唯一 access_id，並寫入資料庫中。
+由打卡設備呼叫，寫入員工進出紀錄。請求先進 Kafka，再由 consumer 寫入資料庫。
 
 ---
 
-
-### 🟢 POST `/clock`
-
-需登入，並在 Authorization header 中提供有效的 JWT Token。
+### 🟢 POST `/clock/`
 
 #### 🔸 Request
 
-- Header: `Content-Type: application/json`
+- Header:
+  - `Content-Type: application/json`
+  - `X-Device-Key: <設備金鑰>`（在 Kafka 服務的 `DEVICE_API_KEYS` 設定）
 - Body:
-```json
-{
-  "employee_id": 1234,
-  "access_time": "2025-04-26T09:00:00Z",
-  "direction": "in",            // "in" 或 "out"
-  "gate_type": "entry",         // 通常為 "entry" 或 "exit"
-  "gate_name": "AZ_door_1",     // 打卡的門口名稱
-  "access_result": "Admitted"   // "Admitted" / "Denied" / "success" 等
-}
 
-```
+| 欄位 | 說明 |
+|------|------|
+| `employee_id` | 員工 UUID |
+| `access_time` | RFC 3339，例如 `2025-04-26T09:00:00+08:00`。`Z` 代表 UTC，會換算成台北時間；沒有時區則視為台北時間 |
+| `direction` | `IN` 或 `OUT`（不分大小寫） |
+| `gate_type` | 通常為 `entry` 或 `exit` |
+| `gate_name` | 門口名稱 |
+| `access_result` | 只有 `Admitted` 與 `success` 會計入出勤，其他（例如 `Denied`）只保留紀錄 |
+| `event_id` | 選填，建議提供。設備為每次刷卡產生的 UUID，重送時沿用同一個就不會重複打卡 |
 
 #### 🔸 Response
 
-- **Status 200 OK**
-```json
-{
-  "message": "Check-in successful"
-}
-```
-
-- **Status 400 Bad Request**
-```json
-{
-  "error": "Invalid request format"
-}
-```
-
-- **Status 401 Unauthorized**
-```json
-{
-  "error": "User ID not found in token"
-}
-```
+| 狀態 | 意義 | 設備該怎麼做 |
+|------|------|------|
+| 202 | Kafka 已保存 | 完成 |
+| 400 | 內容不合法 | 不要重送 |
+| 401 | 設備金鑰錯誤 | 檢查設定 |
+| 502 / 503 | 沒有確認保存成功 | 帶同一個 `event_id` 重送 |
 
 
 ## Report API 說明文件 `/report`
 
 提供出勤紀錄與統計報表功能。
+
+**權限**（依 JWT 的使用者判斷，部門類路徑最後的 `:userID` 不會被採信）：
+
+- 員工：只能查詢與匯出自己的紀錄。
+- 主管（`is_manager`）：可查自己部門與底下所有部門。部門代碼是階層式的，例如 `L12` 底下有 `L120`、`L121`。
+- 沒有權限回 `403`；日期格式錯誤、缺少日期或區間超過 366 天回 `400`。
 
 ---
 
@@ -153,6 +143,8 @@ Authorization: Bearer <your.jwt.token>
 | GET | `/report/myRecords/:userID` | 查詢今日打卡紀錄 |
 | GET | `/report/historyRecords/:userID` | 查詢最近 30 天出勤紀錄 |
 | GET | `/report/historyRecords/:userID/:startDate/:endDate` | 查詢指定日期範圍出勤紀錄 |
+| GET | `/report/historyExportCSV/:userID/:startDate/:endDate` | 匯出個人紀錄 CSV |
+| GET | `/report/historyExportPDF/:userID/:startDate/:endDate` | 匯出個人紀錄 PDF |
 | GET | `/report/thisMonth/:department/:userID` | 查詢本月與前月部門統計報表 |
 | GET | `/report/thisWeek/:department/:userID` | 查詢本週與上週部門統計報表 |
 | GET | `/report/PeriodTime/:department/:startDate/:endDate/:userID` | 查詢指定時間區間的部門統計 |
@@ -274,6 +266,10 @@ GET /report/thisMonth/L1/E12345?months=2
 
 ---
 
+欄位意義：`TotalWorkHours` 每人每日工時加總；`TotalOTHours` 每日超過 8 小時的部分加總；`OTHeadcounts` 有加班的人數；`OTHoursPerson` 每位加班者的平均加班時數。`months` 上限 24，`weeks` 上限 53。
+
+---
+
 ### 🟢 GET `/report/thisWeek/:organization_id/:userID`
 
 查詢部門本週與上週的總體統計資料。
@@ -374,15 +370,13 @@ GET /report/thisWeek/L1/E12345?weeks=2
 
 ### 🟢 GET `/report/myDepartments/:userID`
 
-取得使用者有權限查看的所有部門列表。
+取得使用者自己所在的部門代碼。
 
 #### 🔸 Response
 
 ```json
 [
-  "Engineering 1",
-  "HR",
-  "Accounting"
+  "L120"
 ]
 ```
 
@@ -436,8 +430,8 @@ GET /report/thisWeek/L1/E12345?weeks=2
 | 方法   | 路徑                 | 說明                         |
 |--------|----------------------|------------------------------|
 | GET    | `/warning`           | 查詢本月異常員工（加班/遲到）     |
-| POST   | `/late/:employee_id` | 通知主管員工遲到次數過多         |
-| POST   | `/overtime/:employee_id` | 通知 HR 員工加班時數過多     |
+| POST   | `/late` | 通知主管員工遲到次數過多         |
+| POST   | `/overtime` | 通知 HR 員工加班時數過多     |
 
 ---
 
@@ -448,7 +442,7 @@ GET /report/thisWeek/L1/E12345?weeks=2
 #### 🔸 Request
 
 - 無需參數
-- Header: (如需驗證可加上 JWT)
+- Header: `Authorization: Bearer <token>`，限主管，只列出自己管轄的員工
 
 #### 🔸 Response
 
@@ -485,13 +479,13 @@ fetch('/api/notify/warning')
 
 ---
 
-### 🔵 POST `/notify/late/:employee_id`
+### 🔵 POST `/notify/late`
 
 通知主管該員工遲到次數過多（≥ 4 次）。
 
 #### 🔸 Request
 
-- Path Param: `employee_id`
+- Body: `{"employee_id": "<員工 UUID>"}`
 
 #### 🔸 Response
 
@@ -514,8 +508,10 @@ fetch('/api/notify/warning')
 #### 🔸 前端範例
 
 ```js
-fetch('/api/notify/late/123456', {
-  method: 'POST'
+fetch('/api/notify/late', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+  body: JSON.stringify({ employee_id: id })
 })
 .then(res => res.json())
 .then(data => console.log(data));
@@ -523,13 +519,13 @@ fetch('/api/notify/late/123456', {
 
 ---
 
-### 🔵 POST `/notify/overtime/:employee_id`
+### 🔵 POST `/notify/overtime`
 
 通知 HR 該員工加班總時數過多（> 46 小時）。
 
 #### 🔸 Request
 
-- Path Param: `employee_id`
+- Body: `{"employee_id": "<員工 UUID>"}`
 
 #### 🔸 Response
 
@@ -552,8 +548,10 @@ fetch('/api/notify/late/123456', {
 #### 🔸 前端範例
 
 ```js
-fetch('/api/notify/overtime/123456', {
-  method: 'POST'
+fetch('/api/notify/overtime', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+  body: JSON.stringify({ employee_id: id })
 })
 .then(res => res.json())
 .then(data => console.log(data));

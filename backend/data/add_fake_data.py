@@ -1,3 +1,4 @@
+import bcrypt
 from sqlalchemy import create_engine, text
 from faker import Faker
 import random
@@ -17,7 +18,7 @@ DB_PASSWORD = os.getenv("DB_PASSWORD")
 DB_NAME = os.getenv("DB_NAME")
 DB_PORT = os.getenv("DB_PORT")
 
-DB_URL = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+DB_URL = f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 engine = create_engine(DB_URL)
 fake = Faker()
 
@@ -79,7 +80,7 @@ def insert_employees(conn, org_id, num_employees=5, create_manager=True):
 
         first_name = fake.first_name()
         last_name = fake.last_name()
-        email = fake.email()
+        email = fake.unique.email()
         password = fake.password(length=12)
 
         result = conn.execute(text("""
@@ -90,7 +91,8 @@ def insert_employees(conn, org_id, num_employees=5, create_manager=True):
             "first_name": first_name,
             "last_name": last_name,
             "is_manager": is_manager,
-            "password": password,
+            # rounds=10 與後端相同；資料庫只存雜湊
+            "password": bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=10)).decode(),
             "email": email,
             "organization_id": org_id
         })

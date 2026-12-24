@@ -1,6 +1,6 @@
 <template>
   <v-data-table
-    :headers="headers"
+    :headers="tableHeaders"
     :items="items"
     :search="search"
     class="elevation-1 text-center custom-header-center td-border-style"
@@ -28,7 +28,13 @@ export default {
       type: Array,
       required: true,
     },
-    showHeaders: { type: Boolean, default: true },
+    search: { type: String, default: "" },
+  },
+  computed: {
+    // 各頁面用 { text, value }，Vuetify 3 的欄位標題則是 title
+    tableHeaders() {
+      return this.headers.map(({ text, value }) => ({ title: text, key: value }));
+    },
   },
 };
 </script>

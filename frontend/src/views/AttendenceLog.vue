@@ -90,7 +90,6 @@ const headers = ref([
 ]);
 
 const userID = localStorage.getItem("userID") || "";
-console.log(userID);
 const departments = ref([]);
 const selectedDepartment = ref("");
 const items = ref([]);

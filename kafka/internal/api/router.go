@@ -7,7 +7,7 @@ import (
 )
 
 // 註冊 API 所有路由
-func SetupRoutes(r *gin.Engine) {
+func SetupRoutes(r *gin.Engine, deviceKeys map[string]string, loc *time.Location) {
 	apiGroup := r.Group("/api")
 
 	apiGroup.GET("/status", func(c *gin.Context) {
@@ -18,9 +18,6 @@ func SetupRoutes(r *gin.Engine) {
 		})
 	})
 
-	RegisterClockRoutes(apiGroup.Group("/clock"))
-}
-
-func RegisterClockRoutes(clock *gin.RouterGroup) {
-	clock.POST("/", CheckIn) // POST /api/clock
+	clock := apiGroup.Group("/clock", DeviceAuth(deviceKeys))
+	clock.POST("/", CheckIn(loc)) // POST /api/clock/
 }

@@ -44,7 +44,7 @@ var (
 
 	ConsumerRecords = promauto.NewCounterVec(prometheus.CounterOpts{
 		Name: "hr_consumer_records_total",
-		Help: "Records processed by the consumer: inserted, or skipped as malformed.",
+		Help: "Records processed by the consumer: inserted, or moved to the dead letter topic as malformed or rejected.",
 	}, []string{"result"})
 
 	ConsumerFlushRetries = promauto.NewCounter(prometheus.CounterOpts{

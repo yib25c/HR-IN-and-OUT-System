@@ -149,7 +149,7 @@
                 ></v-text-field>
               </template>
               <DataTable
-                :show-headers="headers2"
+                :headers="headers2"
                 :items="alertList"
                 :search="search"
               />
@@ -163,6 +163,7 @@
 
 <script setup>
 import api from "@/api";
+import { formatDateToYMD, generateMonthLabels, generateWeekLabels } from "@/periods";
 import { computed, onMounted, ref, watch } from "vue";
 import BarChart from "../components/BarChart.vue";
 import DataTable from "../components/DataTable.vue";
@@ -237,14 +238,6 @@ const headers2 = [
   { text: "Status", value: "status" },
 ];
 
-function formatDateToYMD(date) {
-  if (!(date instanceof Date)) return "";
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
 function round2(num) {
   return Math.round(num * 100) / 100;
 }
@@ -259,39 +252,6 @@ function updateChart() {
     round2(summaryData1.value?.[metric] || 0),
   ];
   chartLabels.value = granularity.value === "week" ? generateWeekLabels(5):generateMonthLabels(5);
-}
-
-function generateWeekLabels(weeks = 5) {
-  const labels = [];
-  const today = new Date();
-  const currentMonday = new Date(today);
-  currentMonday.setDate(today.getDate() - today.getDay() + 1); 
-
-  for (let i = weeks - 1; i >= 0; i--) {
-    const start = new Date(currentMonday);
-    start.setDate(currentMonday.getDate() - i * 7);
-    const end = new Date(start);
-    end.setDate(start.getDate() + 6);
-
-    labels.push(`${formatDateToYMD(start)} ~ ${formatDateToYMD(end)}`);
-  }
-
-  return labels;
-}
-
-function generateMonthLabels(months = 5) {
-  const labels = [];
-  const today = new Date();
-
-  for (let i = months - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setMonth(d.getMonth() - i);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    labels.push(`${y}-${m}`);
-  }
-
-  return labels;
 }
 
 async function fetchSummary() {

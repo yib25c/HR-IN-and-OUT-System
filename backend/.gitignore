@@ -23,3 +23,7 @@ summary.pdf
 
 # Python 相關
 .venv/
+
+# 編譯出的執行檔
+/native-cloud-hr
+__pycache__/

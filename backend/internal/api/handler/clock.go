@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"bytes"
-	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -15,6 +14,7 @@ import (
 var cfg *config.Config
 
 // forwardClient 共用連線池轉送到 Kafka 服務。
+// 逾時要比 Kafka 服務等待 ack 的時間（3 秒）長。
 // http.DefaultClient 每個 host 只保留 2 條閒置連線，高併發時會不斷重開 TCP 連線，而且沒有逾時。
 var forwardClient = &http.Client{
 	Timeout: 5 * time.Second,
@@ -36,8 +36,14 @@ func CheckIn(c *gin.Context) {
 		return
 	}
 
-	url := cfg.MessageQueue.URL
-	resp, err := forwardClient.Post(url, "application/json", bytes.NewBuffer(bodyBytes))
+	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodPost, cfg.MessageQueue.URL, bytes.NewReader(bodyBytes))
+	if err != nil {
+		internalError(c, err)
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Device-Key", c.GetHeader("X-Device-Key")) // 由 Kafka 服務驗證
+	resp, err := forwardClient.Do(req)
 	if err != nil {
 		metrics.ClockForwards.WithLabelValues("error").Inc()
 		c.JSON(http.StatusBadGateway, gin.H{"error": "Clock-in service unreachable"})
@@ -53,11 +59,14 @@ func CheckIn(c *gin.Context) {
 	case resp.StatusCode == http.StatusBadRequest:
 		metrics.ClockForwards.WithLabelValues("rejected").Inc()
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request format"})
+	case resp.StatusCode == http.StatusUnauthorized:
+		metrics.ClockForwards.WithLabelValues("unauthorized").Inc()
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid device key"})
 	case resp.StatusCode == http.StatusServiceUnavailable:
 		metrics.ClockForwards.WithLabelValues("busy").Inc()
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Check-in queue is busy, please retry"})
 	default:
 		metrics.ClockForwards.WithLabelValues("error").Inc()
-		c.JSON(http.StatusBadGateway, gin.H{"error": fmt.Sprintf("Remote service returned status: %s", resp.Status)})
+		c.JSON(http.StatusBadGateway, gin.H{"error": "Clock-in service error"})
 	}
 }

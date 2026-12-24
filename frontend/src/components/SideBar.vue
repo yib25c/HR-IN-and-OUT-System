@@ -28,6 +28,7 @@
           Today
         </v-list-item>
         <v-list-item
+          v-if="manager"
           button
           @click="goToTodo('/attendenceLog')"
           class="d-flex align-center"
@@ -36,12 +37,22 @@
           Attendence Log
         </v-list-item>
         <v-list-item
+          v-if="manager"
           button
           @click="goToTodo('/myTeam')"
           class="d-flex align-center"
         >
           <v-icon class="mr-2">mdi-account-group</v-icon>
           My team
+        </v-list-item>
+        <v-list-item
+          v-if="loggedIn"
+          button
+          @click="logout"
+          class="d-flex align-center"
+        >
+          <v-icon class="mr-2">mdi-logout</v-icon>
+          Log out
         </v-list-item>
       </v-list>
     </v-navigation-drawer>
@@ -57,6 +68,7 @@
 <script>
 import { ref } from "vue";
 import { useRouter } from "vue-router";
+import { clearSession, isLoggedIn, isManager } from "@/session";
 
 export default {
   name: "TodayAttendance", 
@@ -71,7 +83,15 @@ export default {
       router.push(page);
     }
 
+    function logout() {
+      clearSession();
+      router.push("/");
+    }
+
     return {
+      loggedIn: isLoggedIn(),
+      manager: isManager(),
+      logout,
       drawer,
       goToTodo,
       userName,
